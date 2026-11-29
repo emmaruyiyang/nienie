@@ -11,7 +11,6 @@ import { SqueezeMeter } from './ui/squeezeMeter.js'
 import { Fog } from './visual/fog.js'
 import { Skeleton } from './visual/skeleton.js'
 import { AudioEngine } from './audio/engine.js'
-import { DebugOverlay } from './ui/debugOverlay.js'
 import { PRESETS } from './presets.js'
 
 const video = document.getElementById('cam')
@@ -19,7 +18,6 @@ const fogEl = document.getElementById('fog')
 const stage = document.getElementById('stage')
 const skeletonCanvas = document.getElementById('skeleton')
 const enterBtn = document.getElementById('enter')
-const debugCanvas = document.getElementById('debug')
 const picker = document.getElementById('picker')
 
 const tracker = new HandTracker(video)
@@ -34,7 +32,6 @@ const contacts = new ContactField(ball.camera, video)
 const demo = new PressureDemo({ ball, contacts })
 const pressure = new HandPressures()
 const audio = new AudioEngine()
-const debug = new DebugOverlay(debugCanvas)
 
 // 画面参数从 config 写进 CSS，这样调手影只改 config.js
 const root = document.documentElement.style
@@ -120,21 +117,6 @@ function frame(now) {
   fog.update(metrics.rhythm, dt)
   // 手挡在捏捏前面：用的是和雾一样的浓度，色调才接得上
   occluder.draw(hands, fogOff ? 0 : fog.alpha)
-  if (debug.enabled) {
-    const sh = ball.shell
-    debug.info = {
-      press: contacts.peakPress.toFixed(2),
-      pressure: pressure.pressure.toFixed(2),
-      overlap: contacts.overlap.toFixed(2),
-      spread: pressure.spread.toFixed(2),
-      gather: pressure.gather.toFixed(2),
-      gate: (contacts.gate ?? 0).toFixed(2),
-      open: sh ? Math.max(0, ...sh.cells.map((c) => c.open)).toFixed(2) : '-',
-      scar: ball.scars.length ? Math.max(...ball.scars.map((s) => s.depth)).toFixed(2) : '0',
-      掉片: sh ? `${sh.cells.filter((c) => c.detached).length}/${sh.cells.length}` : '-',
-    }
-    if (demo.active) debug.info = { 演示: demo.stage, ...debug.info }
-  }
   meter.draw({
     spread: pressure.spread,
     gather: pressure.gather,
@@ -148,9 +130,13 @@ function frame(now) {
       [ball.preset.shell?.detachAt ?? CONFIG.shell.detachAt, '碎壳'],
       ...(ball.preset.body.core3d ? [[ball.preset.body.core3d.holeAt, '露黄']] : []),
     ],
+    open: ball.shell ? Math.max(0, ...ball.shell.cells.map((c) => c.open)) : 0,
+    broken: ball.shell
+      ? `${ball.shell.cells.filter((c) => c.detached).length}/${ball.shell.cells.length}`
+      : '—',
+    stage: demo.active ? demo.stage : null,
     visible: !!(hands && hands.length),
   })
-  debug.push(grip.grip, grip.gripSpeed, grip.visible)
 
   requestAnimationFrame(frame)
 }
@@ -230,9 +216,9 @@ addEventListener('keydown', (e) => {
     occluder.enabled = !occluder.enabled
     console.log('occlusion', occluder.enabled)
   }
-  // P 开始压力扫描演示（顺手把调试面板打开，好看数）
+  // P 开始压力扫描演示（顺手把面板打开，好看数）
   if (e.key === 'p' || e.key === 'P') {
-    requestAnimationFrame(() => debug.toggle(demo.active))
+    requestAnimationFrame(() => meter.toggle(demo.active))
   }
   if (e.key === '-' || e.key === '=') {
     ball.camera.position.z += e.key === '-' ? 0.4 : -0.4
@@ -242,4 +228,4 @@ addEventListener('keydown', (e) => {
 })
 
 // 开发时方便：把内部状态挂出来
-Object.assign(window, { CONFIG, tracker, grip, metrics, ball, audio, debug, skeleton, contacts, pressure, demo, occluder, meter })
+Object.assign(window, { CONFIG, tracker, grip, metrics, ball, audio, skeleton, contacts, pressure, demo, occluder, meter })

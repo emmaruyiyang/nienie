@@ -16,7 +16,7 @@ import { CONFIG } from '../config.js'
  *     └ scar   按出来的永久凹陷有多深。壳碎、蛋白开洞都看它，
  *              所以两道门槛直接标在这条上
  *
- * 按 G 开关。
+ * 按 G 开关。这是唯一的调试面板——以前还有个按 D 的曲线图，合并进来了。
  */
 export class SqueezeMeter {
   constructor(canvas) {
@@ -24,7 +24,7 @@ export class SqueezeMeter {
     this.ctx = canvas.getContext('2d')
     this.enabled = false
     this.W = 300
-    this.H = 248
+    this.H = 292
     addEventListener('keydown', (e) => {
       if (e.key === 'g' || e.key === 'G') this.toggle()
     })
@@ -49,7 +49,7 @@ export class SqueezeMeter {
     c.font = '11px ui-monospace, SFMono-Regular, monospace'
     c.textBaseline = 'middle'
 
-    if (!s.visible) {
+    if (!s.visible && !s.stage) {
       c.fillStyle = 'rgba(0,0,0,0.35)'
       c.fillText('没看到手', 14, 24)
       return
@@ -80,6 +80,11 @@ export class SqueezeMeter {
     c.fillRect(14, 168, this.W - 28, 1)
     this._bar(182, 'press', Math.min(s.press, 1), s.press.toFixed(2), [])
     this._bar(210, 'scar', s.scar, s.scar.toFixed(2), s.marks ?? [])
+    this._bar(238, 'open', s.open ?? 0, (s.open ?? 0).toFixed(2), [])
+
+    // 最后一行文字：掉了几片；演示在跑的时候顺便报当前阶段
+    c.fillStyle = 'rgba(0,0,0,0.45)'
+    c.fillText(s.stage ? `${s.broken}   ${s.stage}` : `掉片 ${s.broken}`, 14, 268)
   }
 
   _bar(y, label, v, text, marks) {

@@ -65,24 +65,13 @@ html, body {
 #enter:hover { opacity: 1; }
 #enter[hidden] { display: none; }
 
-#debug {
-  position: fixed;
-  left: 0;
-  bottom: 0;
-  width: 420px;
-  height: 270px;
-  background: rgba(255, 255, 255, 0.9);
-  border-top: 1px solid rgba(0, 0, 0, 0.08);
-  border-right: 1px solid rgba(0, 0, 0, 0.08);
-}
-#debug[hidden] { display: none; }
 
 #meter {
   position: fixed;
   right: 20px;
   bottom: 20px;
   width: 300px;
-  height: 248px;
+  height: 292px;
   background: rgba(255, 255, 255, 0.86);
   border: 1px solid rgba(0, 0, 0, 0.07);
   border-radius: 10px;
