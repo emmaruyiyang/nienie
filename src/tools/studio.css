@@ -1,0 +1,44 @@
+:root { color-scheme: light; }
+* { box-sizing: border-box; }
+body {
+  margin: 0; padding: 20px; background: #fff; color: #111;
+  font: 14px/1.5 ui-sans-serif, -apple-system, "PingFang SC", sans-serif;
+}
+h1 { font-size: 16px; font-weight: 600; margin: 0 14px 0 0; }
+h2 { font-size: 12px; font-weight: 600; margin: 0 0 6px; }
+header { display: flex; align-items: center; gap: 14px; margin-bottom: 16px; flex-wrap: wrap; }
+main { display: flex; gap: 20px; align-items: flex-start; }
+video {
+  width: 260px; flex: none; border-radius: 10px; background: #f2f2f2;
+  border: 1px solid #e6e6e6; aspect-ratio: 9 / 16; object-fit: cover;
+}
+.right { flex: 1; min-width: 0; }
+section { margin-bottom: 14px; }
+canvas {
+  width: 100%; display: block; border: 1px solid #e6e6e6;
+  border-radius: 6px; background: #fafafa; cursor: crosshair; touch-action: none;
+}
+.row { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; }
+.sep { width: 12px; }
+button {
+  padding: 6px 12px; border: 1px solid #ddd; border-radius: 6px;
+  background: #fff; color: #111; font: inherit; cursor: pointer;
+}
+button:hover { border-color: #111; }
+button.primary { background: #111; color: #fff; border-color: #111; }
+button[aria-pressed='true'] { background: #111; color: #fff; border-color: #111; }
+input:not([type]), input[type=text] { padding: 5px 8px; border: 1px solid #ddd; border-radius: 6px; font: inherit; }
+label { display: inline-flex; align-items: center; gap: 6px; }
+.muted { color: #888; font-weight: 400; font-size: 12px; }
+.mono { font-family: ui-monospace, SFMono-Regular, monospace; font-size: 12px; }
+code { background: #f4f4f4; padding: 1px 4px; border-radius: 3px; }
+
+#boot:not(:empty) {
+  margin: 0 0 14px;
+  padding: 10px 14px;
+  border: 1px solid #e4572e;
+  border-radius: 6px;
+  background: #fff4f0;
+  color: #a33818;
+  font-size: 13px;
+}

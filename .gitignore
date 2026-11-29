@@ -1,0 +1,13 @@
+node_modules/
+dist/
+.DS_Store
+*.log
+
+# 参考素材：原始视频和扒出来的音频，几十 MB，只在本地做音频看板时用
+audio/raw/
+public/raw/
+public/clips/
+waveforms/
+
+# 录屏：文件大，而且是人像，不进仓库
+recording/

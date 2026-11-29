@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>脆 · 视听看板</title>
+    <link rel="stylesheet" href="/src/tools/studio.css" />
+  </head>
+  <body>
+    <div id="boot"></div>
+
+    <header>
+      <h1>视听看板</h1>
+      <select id="clip"></select>
+      <label><input id="marks" type="checkbox" /> 显示自动标记</label>
+      <span id="info" class="muted mono"></span>
+    </header>
+
+    <main>
+      <video id="video" playsinline muted preload="auto"></video>
+
+      <div class="right">
+        <section>
+          <h2>整条 <span class="muted">在波形上拖一段就是选区，长度随意；点一下移动播放头</span></h2>
+          <canvas id="overview" height="150"></canvas>
+        </section>
+
+        <section>
+          <h2>选区 <span class="muted">拖两端的把手微调；滚轮缩放</span></h2>
+          <canvas id="detail" height="190"></canvas>
+        </section>
+
+        <div class="row">
+          <button id="play" class="primary">▶ 播放选区 (空格)</button>
+          <button id="loop">↻ 循环 (L)</button>
+          <button id="all">播放整条</button>
+          <span class="sep"></span>
+          <button data-nudge="in,-0.01">起点 −10ms</button>
+          <button data-nudge="in,0.01">起点 +10ms</button>
+          <button data-nudge="out,-0.01">终点 −10ms</button>
+          <button data-nudge="out,0.01">终点 +10ms</button>
+        </div>
+
+        <div class="row">
+          <span id="range" class="mono"></span>
+        </div>
+
+        <div class="row">
+          <label>存为 <input id="name" value="squeeze" size="10" /></label>
+          <label><input id="norm" type="checkbox" checked /> 归一化</label>
+          <label><input id="fade" type="checkbox" checked /> 首尾淡入淡出</label>
+          <button id="save" class="primary">导出选区 WAV</button>
+          <span id="saved" class="muted"></span>
+        </div>
+
+        <p class="muted">
+          导出的文件放进 <code>audio/</code>，再把文件名填进
+          <code>src/presets.js</code> 对应捏捏的 <code>audio.squeeze</code> / <code>audio.release</code>。
+          快捷键：空格播放 · L 循环 · I/O 用播放头设起止 · ←/→ 移播放头 · S 导出
+        </p>
+      </div>
+    </main>
+
+    <script type="module" src="/src/tools/studio.js"></script>
+  </body>
+</html>

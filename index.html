@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>脆 Crisp</title>
+    <link rel="stylesheet" href="/src/styles.css" />
+  </head>
+  <body>
+    <!-- 最底层：摄像头画面，被 CSS 模糊成手影 -->
+    <video id="cam" playsinline muted></video>
+    <!-- 中间层：白雾 -->
+    <div id="fog"></div>
+    <!-- 手部关键点与连线 -->
+    <canvas id="skeleton"></canvas>
+
+    <!-- 上层：three.js 白球 -->
+    <canvas id="stage"></canvas>
+
+    <!-- 最上层：按手的轮廓裁出来的摄像头画面，手就挡在捏捏前面了 -->
+    <canvas id="occluder"></canvas>
+
+    <!-- 顶部居中：选哪个捏捏 -->
+    <nav id="picker" hidden></nav>
+
+    <!-- 唯一的文字：进入前的一次点击（摄像头 + 声音都需要用户手势） -->
+    <button id="enter" type="button">捏</button>
+
+    <!-- 挤压识别表：有没有在捏、捏到什么程度，按 G 开关 -->
+    <canvas id="meter" hidden></canvas>
+
+    <!-- 开发用：实时曲线，按 D 开关 -->
+    <canvas id="debug" hidden></canvas>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

@@ -1,0 +1,21 @@
+{
+  "name": "crisp-squishy-cam",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "脆 Crisp — 摄像头读手，屏幕上的白球跟着捏捏一起变形发声",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "audio:extract": "node tools/extract-audio.mjs",
+    "build:site": "node tools/build-site.mjs"
+  },
+  "dependencies": {
+    "@mediapipe/tasks-vision": "^0.10.14",
+    "three": "^0.169.0"
+  },
+  "devDependencies": {
+    "vite": "^5.4.10"
+  }
+}

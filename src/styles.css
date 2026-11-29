@@ -1,0 +1,127 @@
+:root {
+  --paper: #ffffff;
+  --ink: #111111;
+  /* 雾的不透明度由 JS 写入，节奏好时会变薄 */
+  --fog-alpha: 0.5;
+  --fog-blur: 0px;
+  --cam-opacity: 1;
+}
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+html, body {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: var(--paper);
+  -webkit-tap-highlight-color: transparent;
+}
+
+#cam, #fog, #stage, #skeleton, #occluder {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+#cam {
+  object-fit: cover;
+  transform: scaleX(-1);          /* 镜像，手往左动影子也往左 */
+  /* 先按原样呈现：彩色、不模糊。要回到"雾镜手影"就把 config.view.camBlur 调上去 */
+  filter: blur(var(--fog-blur));
+  opacity: var(--cam-opacity);
+  transition: opacity 600ms ease;
+}
+#cam[data-ready='false'] { opacity: 0; }
+
+#fog {
+  background: var(--paper);
+  opacity: var(--fog-alpha);
+  pointer-events: none;
+  transition: opacity 240ms linear;
+}
+
+#stage, #skeleton, #occluder { display: block; }
+#skeleton, #occluder { pointer-events: none; }
+
+#enter {
+  position: fixed;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  padding: 0;
+  width: 10rem;
+  height: 10rem;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--ink);
+  font: 300 2.5rem/1 ui-serif, "Songti SC", serif;
+  letter-spacing: 0.1em;
+  cursor: pointer;
+  opacity: 0.55;
+  transition: opacity 400ms ease;
+}
+#enter:hover { opacity: 1; }
+#enter[hidden] { display: none; }
+
+#debug {
+  position: fixed;
+  left: 0;
+  bottom: 0;
+  width: 420px;
+  height: 270px;
+  background: rgba(255, 255, 255, 0.9);
+  border-top: 1px solid rgba(0, 0, 0, 0.08);
+  border-right: 1px solid rgba(0, 0, 0, 0.08);
+}
+#debug[hidden] { display: none; }
+
+#meter {
+  position: fixed;
+  right: 20px;
+  bottom: 20px;
+  width: 300px;
+  height: 248px;
+  background: rgba(255, 255, 255, 0.86);
+  border: 1px solid rgba(0, 0, 0, 0.07);
+  border-radius: 10px;
+  pointer-events: none;
+}
+#meter[hidden] { display: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  #cam, #fog { transition: none; }
+}
+
+#picker {
+  position: fixed;
+  top: 28px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.55);
+  backdrop-filter: blur(8px);
+  z-index: 2;
+}
+#picker[hidden] { display: none; }
+
+#picker button {
+  padding: 6px 16px;
+  border: none;
+  border-radius: 999px;
+  background: transparent;
+  color: rgba(17, 17, 17, 0.55);
+  font: 400 13px/1 ui-sans-serif, -apple-system, "PingFang SC", sans-serif;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  transition: background 200ms ease, color 200ms ease;
+}
+#picker button:hover { color: #111; }
+#picker button[aria-current='true'] {
+  background: #fff;
+  color: #111;
+}
