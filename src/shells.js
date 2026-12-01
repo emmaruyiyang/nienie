@@ -47,7 +47,7 @@ export const SHELLS = {
     sizeVary: 0.7,
     thickness: 0.03,
     gap: 0.035,
-    detachAt: 0.22,   // 实测 depth 要到约 0.5 才掉第一片（隔着距离衰减过）
+    detachAt: 0.14,   // 实测 depth 到约 0.3 掉第一片（这个值隔着距离衰减过，比 holeAt 小得多才对得上）
     detachHold: 0.4,
     slide: 0.12,
     twist: 0.16,
