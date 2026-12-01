@@ -44,7 +44,9 @@ export class Body {
       uHoleAt: { value: 0 },
       // 蛋黄油：破口渗出来、顺着外表面往下淌的那道痕
       uGravity: { value: new THREE.Vector3(0, -1, 0) },
-      uOilLen: { value: new Array(MAX_SCARS).fill(0) },
+      uHolePos: { value: new THREE.Vector4() },
+      uOilSrc: { value: new THREE.Vector3() },
+      uOilLen: { value: 0 },
       uOilColor: { value: new THREE.Color(0.3, 0.09, 0) },
       uOilWidth: { value: CONFIG.ball.radius * 0.14 },
       uOilRough: { value: 0.12 },
@@ -89,7 +91,7 @@ export class Body {
           diffuseColor.rgb *= 1.0 - uAO * (0.6 * dmg_ + 0.4 * vPress);
           // 捏破的地方直接把本体打穿——里面那颗内核（蛋黄）就露出来了。
           // 比在表面画一块黄靠谱：蛋黄多大是模型决定的，不是画上去的。
-          if (uHoleAt > 0.0 && dmg_ > uHoleAt) discard;
+          if (uHoleAt > 0.0 && holeDamage(vBase) > uHoleAt) discard;
           vCrack_ = max(crack_, chip_);
           // 破口渗出来的油淌在蛋白外面。先盖色，光泽在下面 roughness 那里改
           if (uHoleAt > 0.0) {
@@ -176,7 +178,8 @@ export class Body {
       this.uniforms.uOilWidth.value = CONFIG.ball.radius * (this.oil.width ?? 0.14)
       this.uniforms.uOilRough.value = this.oil.roughness ?? 0.12
     }
-    this.uniforms.uOilLen.value.fill(0)
+    this.uniforms.uOilLen.value = 0
+    this.holeScar = null
 
     const skin = covered ? null : def.skin
     this.uniforms.uSkin.value = skin ? 1 : 0
@@ -225,7 +228,9 @@ export class Body {
 
   clearScars() {
     this.scars.length = 0
-    this.uniforms.uOilLen.value.fill(0)
+    this.holeScar = null
+    this.uniforms.uHolePos.value.set(0, 0, 0, 0)
+    this.uniforms.uOilLen.value = 0
     for (const v of this.uniforms.uScarPos.value) v.set(0, 0, 0, 0)
   }
 
@@ -321,18 +326,45 @@ export class Body {
       if (s) {
         u.set(s.pos.x, s.pos.y, s.pos.z, s.depth)
         this.uniforms.uScarDir.value[i].copy(s.dir)
-        // 破到见黄了才开始渗油，破得越深淌得越长。
-        // rate 调得慢：油是渗出来、沿着面爬下去的，不是喷出来的
-        if (this.oil && holeAt > 0 && s.depth > holeAt) {
-          const open = Math.min((s.depth - holeAt) / (this.oil.full ?? 0.2), 1)
-          const want = CONFIG.ball.radius * (this.oil.len ?? 1.4) * open
-          s.oil = (s.oil ?? 0) + (want - (s.oil ?? 0)) * Math.min((this.oil.rate ?? 0.5) * dt, 1)
-        }
-        this.uniforms.uOilLen.value[i] = s.oil ?? 0
-      } else {
-        u.set(0, 0, 0, 0)
-        this.uniforms.uOilLen.value[i] = 0
-      }
+      } else u.set(0, 0, 0, 0)
+    }
+  }
+
+  /**
+   * 蛋白只在一处破开。
+   *
+   * 以前是每个疤各自打洞：真手一把捏下去十几个疤，全都过了阈值，
+   * 结果捏出一排圆孔，像藕。真的蛋白不会这样 ——
+   * 它在最先撑不住的那一处破开，然后那个口子越撑越大。
+   *
+   * 所以破口认准第一个过阈值的疤，之后就跟着它长；那个疤没了才重新找。
+   * 油也从这儿渗出来 —— 一个洞，一个源头。
+   */
+  _updateHole(dt) {
+    const holeAt = this.uniforms.uHoleAt.value
+    const hp = this.uniforms.uHolePos.value
+    if (holeAt <= 0) { hp.set(0, 0, 0, 0); this.uniforms.uOilLen.value = 0; return }
+
+    // 认定的那个疤被挤掉了（scars 会 shift），就重新找
+    if (this.holeScar && !this.scars.includes(this.holeScar)) this.holeScar = null
+    if (!this.holeScar) {
+      let best = null
+      for (const s of this.scars) if (s.depth > holeAt && (!best || s.depth > best.depth)) best = s
+      this.holeScar = best
+      if (best) best.oil = best.oil ?? 0
+    }
+
+    const s = this.holeScar
+    if (!s) { hp.set(0, 0, 0, 0); this.uniforms.uOilLen.value = 0; return }
+    hp.set(s.pos.x, s.pos.y, s.pos.z, s.depth)
+
+    // 破到见黄了才开始渗油，破得越深淌得越长
+    if (this.oil) {
+      const open = Math.min((s.depth - holeAt) / (this.oil.full ?? 0.2), 1)
+      const want = CONFIG.ball.radius * (this.oil.len ?? 1.4) * Math.max(open, 0)
+      s.oil = (s.oil ?? 0) + (want - (s.oil ?? 0)) * Math.min((this.oil.rate ?? 0.5) * dt, 1)
+      this.uniforms.uOilSrc.value.copy(s.pos)
+      this.uniforms.uOilLen.value = s.oil
     }
   }
 
@@ -385,6 +417,7 @@ export class Body {
 
   update(grip, dt, tMs) {
     this._accumulate(dt)
+    this._updateHole(dt)
     this._conserveVolume()
 
     const w = CONFIG.ball.wobbleSpring
