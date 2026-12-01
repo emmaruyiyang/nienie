@@ -303,9 +303,14 @@ export class Shell {
         )
         .replace('#include <begin_vertex>', 'vec3 transformed = dPos_;')
 
-      shader.fragmentShader = `varying float vGone;\nvarying float vLift;\nuniform float uThickness;\n` + shader.fragmentShader
+      shader.fragmentShader = `varying float vGone;\nvarying float vLift;\nuniform float uThickness;\nfloat vOil_ = 0.0;\n` + shader.fragmentShader
       shader.fragmentShader = shader.fragmentShader
         .replace('#include <common>', '#include <common>\n' + COMMON_GLSL + SURFACE_GLSL)
+        .replace(
+          '#include <roughnessmap_fragment>',
+          `#include <roughnessmap_fragment>
+          roughnessFactor = mix(roughnessFactor, uOilRough, vOil_);`
+        )
         .replace(
           '#include <lights_fragment_end>',
           `#include <lights_fragment_end>
@@ -314,14 +319,24 @@ export class Shell {
           float edge_ = 1.0 - abs(dot(normalize(vNormal), normalize(vViewPosition)));
           float dark_ = 1.0 - uEdgeAO * edge_ * edge_;
           reflectedLight.indirectDiffuse *= dark_;
-          reflectedLight.indirectSpecular *= dark_;`
+          reflectedLight.indirectSpecular *= dark_;
+          // 油面的高光要收一点：白光源打上去会把橙色整个盖住，
+          // 和蛋黄那边是同一个坑。收太多又不像湿的，这个量刚好留住一道反光
+          reflectedLight.directSpecular *= mix(1.0, 0.45, vOil_);
+          reflectedLight.indirectSpecular *= mix(1.0, 0.35, vOil_);`
         )
         .replace(
           '#include <color_fragment>',
           `#include <color_fragment>
           diffuseColor.rgb = skinColor(diffuseColor.rgb);
           // 侧壁压暗：缝才看得出来是有深度的，不然整片是连着的
-          diffuseColor.rgb *= 0.35 + 0.65 * smoothstep(0.0, uThickness, vLift);`
+          diffuseColor.rgb *= 0.35 + 0.65 * smoothstep(0.0, uThickness, vLift);
+          // 油从裂口淌出来，是淌在壳外面的——人眼看到的就是这一层。
+          // 只画在本体上的话它整个被壳盖住，等于白做
+          if (uHoleAt > 0.0) {
+            vOil_ = oilAt(vBase);
+            diffuseColor.rgb = mix(diffuseColor.rgb, uOilColor, vOil_ * 0.92);
+          }`
         )
     }
 

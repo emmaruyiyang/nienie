@@ -175,6 +175,7 @@ export const CONFIG = {
     // grip → 最大凹陷深度（半径比例）
     maxDent: 0.42,
     // 褶皱噪声
+    oilFollow: 3.0,        // 转动之后油要多快重新找到"下"
     wrinkleScale: 5.5,
     wrinkleAmount: 0.12,
     // 松手回弹的弹簧

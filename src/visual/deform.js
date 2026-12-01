@@ -176,6 +176,55 @@ export const SURFACE_GLSL = /* glsl */ `
     return 1.0 - smoothstep(0.0, 0.042, abs(n));
   }
 
+  // ——— 咸蛋黄的油 ———
+  // 破口里渗出来的油，顺着蛋白的外表面往下淌。
+  // 它不是自由落体的液滴：表面张力把它按在壳上，所以这是一条贴着面走的痕迹，
+  // 而不是一团飞出去的东西。方向永远是世界的下方（uGravity 已经转进物体坐标系），
+  // 所以你把蛋转过去，油还是往下流。
+  uniform vec3  uGravity;            // 重力方向，物体坐标系
+  uniform float uOilLen[MAX_SCARS];  // 每个破口淌出去多长；0 = 还没破
+  uniform vec3  uOilColor;
+  uniform float uOilWidth;
+  uniform float uOilRough;    // 油面有多亮（越小越亮）
+
+  float oilAt(vec3 p){
+    float a = 0.0;
+    vec3 nrm = normalize(p);
+    for (int i = 0; i < MAX_SCARS; i++) {
+      float L = uOilLen[i];
+      if (L <= 0.001) continue;
+      vec3 src = uScarPos[i].xyz;
+      // 只画在破口这一面，不然会绕到背面去
+      if (dot(nrm, normalize(src)) < -0.1) continue;
+
+      vec3  d  = p - src;
+      float dn = dot(d, uGravity);                        // 向下为正
+      vec3  tx = normalize(cross(uGravity, nrm) + vec3(1e-4));
+      float lx = dot(d, tx);                              // 左右偏移，带正负
+
+      // ① 洞口那一摊：渗出来的油先在破口边上积住，往下拉成水滴形。
+      //    这一摊才是"流油"的主体——只有一条细线的话看着像划痕不像油。
+      // 这一摊要够宽：破口本身就有洞口那么大，摊子比洞还窄的话
+      // 整个都藏在洞里，外面只剩一条细线——看着就是划痕不是油
+      float pr = uOilWidth * 4.2;
+      float ry = dn > 0.0 ? dn / (pr + L * 0.3)           // 往下淌得远
+                          : -dn / (pr * 0.45);            // 往上几乎不扩散
+      float rr = length(vec2(lx / pr, ry));
+      a = max(a, 1.0 - smoothstep(0.62, 1.0, rr));
+
+      // ② 细流：从那摊底下继续往下爬，末端鼓一个圆头（表面张力）
+      if (dn <= 0.0) continue;
+      float t = dn / L;
+      if (t > 1.0) continue;
+      float w   = uOilWidth * (0.85 - 0.3 * t) * (1.0 + 1.5 * smoothstep(0.72, 0.95, t));
+      // 不走直线：左右晃一点。噪声的后两个坐标要避开整数格点，否则退化成 0
+      float wob = dnoise(vec3(dn * 3.2, float(i) * 7.3 + 1.7, 4.1)) * uOilWidth * 1.1;
+      float edge = smoothstep(w, w * 0.2, abs(lx - wob));
+      a = max(a, edge * (1.0 - smoothstep(0.92, 1.0, t)));
+    }
+    return a;
+  }
+
   vec3 skinColor(vec3 flat_){
     if (uSkin < 0.5) return flat_;
     float rr = length(vSphere.xy);              // 0 = 圆心, 1 = 外缘

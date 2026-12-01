@@ -20,14 +20,15 @@ export class Core {
     this.uniforms = {
       ...bodyUniforms,
       uCoreScale: { value: def.size ?? 0.55 },
+      uSand: { value: def.sand ?? 0.22 },
       uEdgeAO: { value: CONFIG.ball.edgeAO },
     }
 
     this.material = new THREE.MeshPhysicalMaterial({
       color: new THREE.Color(...(def.color ?? [0.36, 0.125, 0])),
-      roughness: def.roughness ?? 0.38,
+      roughness: def.roughness ?? 0.78,
       metalness: 0,
-      clearcoat: def.clearcoat ?? 0.35,
+      clearcoat: def.clearcoat ?? 0.06,
       clearcoatRoughness: 0.3,
       transparent: true,
       opacity: CONFIG.view.objectOpacity,
@@ -46,7 +47,19 @@ export class Core {
         .replace('#include <begin_vertex>', 'vec3 transformed = dPos_;')
 
       // 白环境光会把橙压成奶油色，和蛋黄那边一样处理：压掉高光
-      shader.fragmentShader = (`uniform float uEdgeAO;\n` + shader.fragmentShader).replace(
+      shader.fragmentShader = (
+        `uniform float uEdgeAO;\nuniform float uSand;\n` +
+        COMMON_GLSL +
+        `varying vec3 vSphere;\nvarying vec3 vBase;\nvarying float vPress;\n` +
+        shader.fragmentShader
+      ).replace(
+        '#include <color_fragment>',
+        `#include <color_fragment>
+        // 咸蛋黄是沙的：两层细密噪声叠出颗粒感。
+        // 少了这一下它就是一颗光滑的橙色球，怎么调色都不像蛋黄
+        float sand_ = dnoise(vBase * 36.0) * 0.6 + dnoise(vBase * 95.0) * 0.4;
+        diffuseColor.rgb *= 1.0 + uSand * sand_;`
+      ).replace(
         '#include <lights_fragment_end>',
         `#include <lights_fragment_end>
         reflectedLight.directSpecular *= 0.3;

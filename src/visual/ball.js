@@ -178,6 +178,11 @@ export class Ball {
 
   update(grip, dt, tMs) {
     this._applySpin(dt)
+    // 世界的"下"转进 pivot 的本地坐标：球转过去了，油还是往屏幕下方流
+    this._down ??= new THREE.Vector3()
+    this._invQ.copy(this.pivot.quaternion).invert()
+    this._down.set(0, -1, 0).applyQuaternion(this._invQ)
+    this.body.setGravity(this._down, dt)
     this.body.update(grip, dt, tMs)
     this.shell?.update(dt, (d) => this.body.scarDepthAt(d), this.shape, (d) => this.body.pressAt(d))
     this.renderer.render(this.scene, this.camera)

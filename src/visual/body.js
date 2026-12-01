@@ -42,6 +42,12 @@ export class Body {
       uClay: { value: new THREE.Color(0.93, 0.91, 0.88) },
       uCrackAmt: { value: 0 },
       uHoleAt: { value: 0 },
+      // 蛋黄油：破口渗出来、顺着外表面往下淌的那道痕
+      uGravity: { value: new THREE.Vector3(0, -1, 0) },
+      uOilLen: { value: new Array(MAX_SCARS).fill(0) },
+      uOilColor: { value: new THREE.Color(0.3, 0.09, 0) },
+      uOilWidth: { value: CONFIG.ball.radius * 0.14 },
+      uOilRough: { value: 0.12 },
       uAO: { value: CONFIG.ball.ao },
       uEdgeAO: { value: CONFIG.ball.edgeAO },
     }
@@ -84,7 +90,12 @@ export class Body {
           // 捏破的地方直接把本体打穿——里面那颗内核（蛋黄）就露出来了。
           // 比在表面画一块黄靠谱：蛋黄多大是模型决定的，不是画上去的。
           if (uHoleAt > 0.0 && dmg_ > uHoleAt) discard;
-          vCrack_ = max(crack_, chip_);`
+          vCrack_ = max(crack_, chip_);
+          // 破口渗出来的油淌在蛋白外面。先盖色，光泽在下面 roughness 那里改
+          if (uHoleAt > 0.0) {
+            vOil_ = oilAt(vBase);
+            diffuseColor.rgb = mix(diffuseColor.rgb, uOilColor, vOil_ * 0.92);
+          }`
         )
 
         .replace(
@@ -95,17 +106,23 @@ export class Body {
           float edge_ = 1.0 - abs(dot(normalize(vNormal), normalize(vViewPosition)));
           float dark_ = 1.0 - uEdgeAO * edge_ * edge_;
           reflectedLight.indirectDiffuse *= dark_;
-          reflectedLight.indirectSpecular *= dark_;`
+          reflectedLight.indirectSpecular *= dark_;
+          // 油面的高光要收一点：白光源打上去会把橙色整个盖住，
+          // 和蛋黄那边是同一个坑。收太多又不像湿的，这个量刚好留住一道反光
+          reflectedLight.directSpecular *= mix(1.0, 0.45, vOil_);
+          reflectedLight.indirectSpecular *= mix(1.0, 0.35, vOil_);`
         )
         .replace(
           '#include <roughnessmap_fragment>',
           `#include <roughnessmap_fragment>
           roughnessFactor = mix(roughnessFactor, 0.95, vCrack_);
+          // 油比蛋白亮得多：不反光就只是一道颜色，不像湿的
+          roughnessFactor = mix(roughnessFactor, uOilRough, vOil_);
 `
         )
       shader.fragmentShader = shader.fragmentShader.replace(
         'void main() {',
-        'float vCrack_ = 0.0;\nvoid main() {'
+        'float vCrack_ = 0.0;\nfloat vOil_ = 0.0;\nvoid main() {'
       )
     }
 
@@ -152,6 +169,14 @@ export class Body {
     this.uniforms.uClay.value.setRGB(...(def.clay ?? [0.93, 0.91, 0.88]))
     // 有内核的捏捏（咸鸭蛋）：捏破的地方开洞，露出里面那颗
     this.uniforms.uHoleAt.value = def.core3d ? (def.core3d.holeAt ?? 0.55) : 0
+    // 蛋黄油：破口渗出来往下淌。没配就是不流（苹果片那种没有内核的也走这条）
+    this.oil = def.core3d?.oil ?? null
+    if (this.oil) {
+      this.uniforms.uOilColor.value.setRGB(...this.oil.color)
+      this.uniforms.uOilWidth.value = CONFIG.ball.radius * (this.oil.width ?? 0.14)
+      this.uniforms.uOilRough.value = this.oil.roughness ?? 0.12
+    }
+    this.uniforms.uOilLen.value.fill(0)
 
     const skin = covered ? null : def.skin
     this.uniforms.uSkin.value = skin ? 1 : 0
@@ -185,8 +210,22 @@ export class Body {
     this.material.needsUpdate = true
   }
 
+  /**
+   * 重力方向（已经由外面转进物体坐标系）。
+   * 不直接赋值而是追过去：你把蛋转一圈，油不会啪地跟着甩过去，
+   * 而是慢半拍重新找到下面——液体本来就是这样重新分布的。
+   */
+  setGravity(down, dt) {
+    const g = this.uniforms.uGravity.value
+    g.lerp(down, Math.min(CONFIG.ball.oilFollow * dt, 1))
+    // 转了接近 180° 的时候两个方向会抵消成零向量，normalize 会出 NaN
+    if (g.lengthSq() < 1e-6) g.copy(down)
+    else g.normalize()
+  }
+
   clearScars() {
     this.scars.length = 0
+    this.uniforms.uOilLen.value.fill(0)
     for (const v of this.uniforms.uScarPos.value) v.set(0, 0, 0, 0)
   }
 
@@ -275,13 +314,25 @@ export class Body {
       best.dir.lerp(cd, 0.1)
     }
 
+    const holeAt = this.uniforms.uHoleAt.value
     for (let i = 0; i < MAX_SCARS; i++) {
       const s = this.scars[i]
       const u = this.uniforms.uScarPos.value[i]
       if (s) {
         u.set(s.pos.x, s.pos.y, s.pos.z, s.depth)
         this.uniforms.uScarDir.value[i].copy(s.dir)
-      } else u.set(0, 0, 0, 0)
+        // 破到见黄了才开始渗油，破得越深淌得越长。
+        // rate 调得慢：油是渗出来、沿着面爬下去的，不是喷出来的
+        if (this.oil && holeAt > 0 && s.depth > holeAt) {
+          const open = Math.min((s.depth - holeAt) / (this.oil.full ?? 0.2), 1)
+          const want = CONFIG.ball.radius * (this.oil.len ?? 1.4) * open
+          s.oil = (s.oil ?? 0) + (want - (s.oil ?? 0)) * Math.min((this.oil.rate ?? 0.5) * dt, 1)
+        }
+        this.uniforms.uOilLen.value[i] = s.oil ?? 0
+      } else {
+        u.set(0, 0, 0, 0)
+        this.uniforms.uOilLen.value[i] = 0
+      }
     }
   }
 
