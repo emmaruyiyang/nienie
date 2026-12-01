@@ -206,9 +206,9 @@ export const SURFACE_GLSL = /* glsl */ `
       //    这一摊才是"流油"的主体——只有一条细线的话看着像划痕不像油。
       // 这一摊要够宽：破口本身就有洞口那么大，摊子比洞还窄的话
       // 整个都藏在洞里，外面只剩一条细线——看着就是划痕不是油
-      float pr = uOilWidth * 4.2;
+      float pr = uOilWidth * 3.0;
       float ry = dn > 0.0 ? dn / (pr + L * 0.3)           // 往下淌得远
-                          : -dn / (pr * 0.45);            // 往上几乎不扩散
+                          : -dn / (pr * 0.3);             // 往上几乎不扩散
       float rr = length(vec2(lx / pr, ry));
       a = max(a, 1.0 - smoothstep(0.62, 1.0, rr));
 
