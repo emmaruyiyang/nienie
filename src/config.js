@@ -175,6 +175,8 @@ export const CONFIG = {
     // grip → 最大凹陷深度（半径比例）
     maxDent: 0.42,
     // 褶皱噪声
+    innerDark: 0.34,       // 内壁压多暗。实心的东西从洞口看进去是暗的，
+                           // 跟外面一样亮就成了空心灯笼
     oilFollow: 3.0,        // 转动之后油要多快重新找到"下"
     wrinkleScale: 5.5,
     wrinkleAmount: 0.12,

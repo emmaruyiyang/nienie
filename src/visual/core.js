@@ -22,6 +22,10 @@ export class Core {
       uCoreScale: { value: def.size ?? 0.55 },
       uSand: { value: def.sand ?? 0.22 },
       uEdgeAO: { value: CONFIG.ball.edgeAO },
+      // 自己的破洞阈值。注意不能直接沿用 bodyUniforms 里那个 ——
+      // 展开进来的是同一个 {value} 对象，改了会连本体一起改
+      uHoleAt: { value: def.holeAt ?? 0 },
+      uInnerDark: { value: def.innerDark ?? CONFIG.ball.innerDark },
     }
 
     this.material = new THREE.MeshPhysicalMaterial({
@@ -32,6 +36,8 @@ export class Core {
       clearcoatRoughness: 0.3,
       transparent: true,
       opacity: CONFIG.view.objectOpacity,
+      // 会被打穿的层也要双面，否则一破就没有里子（和本体同一个道理）
+      side: def.holeAt ? THREE.DoubleSide : THREE.FrontSide,
     })
     this.material.onBeforeCompile = (shader) => {
       Object.assign(shader.uniforms, this.uniforms)
@@ -49,12 +55,16 @@ export class Core {
       // 白环境光会把橙压成奶油色，和蛋黄那边一样处理：压掉高光
       shader.fragmentShader = (
         `uniform float uEdgeAO;\nuniform float uSand;\n` +
+        `uniform float uHoleAt;\nuniform vec4 uHolePos;\nuniform float uInnerDark;\n` +
         COMMON_GLSL +
         `varying vec3 vSphere;\nvarying vec3 vBase;\nvarying float vPress;\n` +
         shader.fragmentShader
       ).replace(
         '#include <color_fragment>',
         `#include <color_fragment>
+        // 这一层也会被捏穿（蛋白肉），再往里才是下一层
+        if (uHoleAt > 0.0 && uHolePos.w > 0.001 &&
+            uHolePos.w * smoothstep(uScarFalloff, 0.0, distance(vBase, uHolePos.xyz)) > uHoleAt) discard;
         // 咸蛋黄是沙的：两层细密噪声叠出颗粒感。
         // 少了这一下它就是一颗光滑的橙色球，怎么调色都不像蛋黄
         float sand_ = dnoise(vBase * 36.0) * 0.6 + dnoise(vBase * 95.0) * 0.4;
@@ -66,7 +76,12 @@ export class Core {
         reflectedLight.indirectSpecular *= 0.2;
         // 和外面两层同一套边缘暗部
         float edge_ = 1.0 - abs(dot(normalize(vNormal), normalize(vViewPosition)));
-        reflectedLight.indirectDiffuse *= 1.0 - uEdgeAO * edge_ * edge_;`
+        reflectedLight.indirectDiffuse *= 1.0 - uEdgeAO * edge_ * edge_;
+        // 内壁压暗：实心的东西从洞口看进去是暗的
+        if (!gl_FrontFacing) {
+          reflectedLight.indirectDiffuse *= uInnerDark;
+          reflectedLight.directDiffuse *= uInnerDark;
+        }`
       )
     }
 

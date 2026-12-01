@@ -47,7 +47,7 @@ export class Ball {
 
     this.body = new Body(this.pivot)
     this.shell = null
-    this.core = null
+    this.cores = []
 
     // 拖拽旋转：自己转，带一点惯性
     this.spin = new THREE.Vector3()
@@ -72,9 +72,14 @@ export class Ball {
     // 有蛋黄的捏捏（咸鸭蛋）：壳破了从洞里渗出来
     // 内核：装在本体里面的另一颗球（咸鸭蛋的蛋黄）。
     // 它和本体、脆皮是三件独立的东西，捏破本体才看得见。
-    this.core?.dispose()
+    // core3d 是一摞层，由外往里：蛋白肉 → 蛋黄。
+    // 只写一个对象也行（就是单层）。
+    // 中间这些层是「空心」问题的答案：捏破外面那张皮之后，
+    // 看进去得是紧挨着的下一层肉，而不是一个一眼望到对面的腔。
+    this.cores?.forEach((c) => c.dispose())
     const c3 = preset.body.core3d
-    this.core = c3 ? new Core(this.pivot, this.body.uniforms, c3) : null
+    this.cores = (Array.isArray(c3) ? c3 : c3 ? [c3] : [])
+      .map((layer) => new Core(this.pivot, this.body.uniforms, layer))
     // 默认朝向：每个捏捏可以在 bodies.js 里写 rest: [绕X度, 绕Y度]
     const r = preset.body.rest ?? [0, 0]
     this.rest.setFromEuler(new THREE.Euler(
@@ -151,7 +156,7 @@ export class Ball {
     this.opacity = v
     this.body.setOpacity(v)
     this.shell?.setOpacity(v)
-    this.core?.setOpacity(v)
+    this.cores.forEach((c) => c.setOpacity(v))
   }
 
   /** 转回这个捏捏的默认朝向 */

@@ -172,6 +172,7 @@ export const SURFACE_GLSL = /* glsl */ `
   }
   uniform float uAO;          // 凹陷和褶皱里压多暗。有暗部才看着有厚度有分量
   uniform float uEdgeAO;      // 轮廓边缘压多暗：掠射角看过去是物体的厚度
+  uniform float uInnerDark;   // 内壁压多暗
   uniform float uCrackAmt;    // 这个捏捏裂得厉害不厉害
 
   varying vec3 vSphere;

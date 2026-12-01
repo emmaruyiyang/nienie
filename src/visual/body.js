@@ -52,6 +52,7 @@ export class Body {
       uOilRough: { value: 0.12 },
       uAO: { value: CONFIG.ball.ao },
       uEdgeAO: { value: CONFIG.ball.edgeAO },
+      uInnerDark: { value: CONFIG.ball.innerDark },
     }
 
     this.material = new THREE.MeshPhysicalMaterial({
@@ -98,7 +99,7 @@ export class Body {
           if (uHoleAt > 0.0 && holeDamage(vBase) > uHoleAt) discard;
           vCrack_ = max(crack_, chip_);
           // 破口渗出来的油淌在蛋白外面。先盖色，光泽在下面 roughness 那里改
-          if (uHoleAt > 0.0) {
+          if (uHoleAt > 0.0 && gl_FrontFacing) {
             vOil_ = oilAt(vBase);
             diffuseColor.rgb = mix(diffuseColor.rgb, uOilColor, vOil_ * 0.92);
           }`
@@ -116,7 +117,15 @@ export class Body {
           // 油面的高光要收一点：白光源打上去会把橙色整个盖住，
           // 和蛋黄那边是同一个坑。收太多又不像湿的，这个量刚好留住一道反光
           reflectedLight.directSpecular *= mix(1.0, 0.45, vOil_);
-          reflectedLight.indirectSpecular *= mix(1.0, 0.35, vOil_);`
+          reflectedLight.indirectSpecular *= mix(1.0, 0.35, vOil_);
+          // 内壁压暗：实心的东西从洞口看进去是暗的。
+          // 内壁跟外面一样亮的话，看着就是个空心灯笼 —— 这就是「容易空心」
+          if (!gl_FrontFacing) {
+            reflectedLight.indirectDiffuse *= uInnerDark;
+            reflectedLight.directDiffuse *= uInnerDark;
+            reflectedLight.indirectSpecular *= uInnerDark;
+            reflectedLight.directSpecular *= uInnerDark;
+          }`
         )
         .replace(
           '#include <roughnessmap_fragment>',
@@ -174,9 +183,11 @@ export class Body {
     this.uniforms.uElastic.value = def.elastic ?? 1
     this.uniforms.uClay.value.setRGB(...(def.clay ?? [0.93, 0.91, 0.88]))
     // 有内核的捏捏（咸鸭蛋）：捏破的地方开洞，露出里面那颗
-    this.uniforms.uHoleAt.value = def.core3d ? (def.core3d.holeAt ?? 0.55) : 0
+    // 本体（最外那层蛋白皮）自己的破洞阈值写在 def.holeAt；
+    // core3d 现在是里面那摞层，各有各的阈值（见 core.js）
+    this.uniforms.uHoleAt.value = def.core3d ? (def.holeAt ?? 0.32) : 0
     // 蛋黄油：破口渗出来往下淌。没配就是不流（苹果片那种没有内核的也走这条）
-    this.oil = def.core3d?.oil ?? null
+    this.oil = def.oil ?? null
     if (this.oil) {
       this.uniforms.uOilColor.value.setRGB(...this.oil.color)
       this.uniforms.uOilWidth.value = CONFIG.ball.radius * (this.oil.width ?? 0.14)
