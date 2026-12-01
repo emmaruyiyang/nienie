@@ -26,6 +26,9 @@
     <!-- 唯一的文字：进入前的一次点击（摄像头 + 声音都需要用户手势） -->
     <button id="enter" type="button">捏</button>
 
+    <!-- 摄像头没起来时的提示。微信、QQ 这些 App 的内置浏览器不给摄像头权限 -->
+    <p id="hint" hidden></p>
+
     <!-- 调试面板：有没有在捏、捏到什么程度，按 G 开关 -->
     <canvas id="meter" hidden></canvas>
 

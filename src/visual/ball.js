@@ -27,7 +27,9 @@ export class Ball {
 
     this.scene = new THREE.Scene()
     this.camera = new THREE.PerspectiveCamera(35, 1, 0.1, 100)
-    this.camera.position.z = CONFIG.view.camDistance
+    // 用户自己调的距离（滚轮）。真正给相机的还要乘一个窄屏补偿，见 _placeCamera
+    this.dist = CONFIG.view.camDistance
+    this.camera.position.z = this.dist
 
     // 环境光照：有环境反射，白色物体才有体积感，不然就是一张贴纸
     const pmrem = new THREE.PMREMGenerator(this.renderer)
@@ -119,6 +121,21 @@ export class Ball {
     const h = innerHeight
     this.renderer.setSize(w, h, false)
     this.camera.aspect = w / h
+    this._placeCamera()
+  }
+
+  /**
+   * 相机离多远。
+   *
+   * fov 是竖直方向的，所以屏幕越窄，横向视野越小 —— 手机竖屏上
+   * 捏捏会直接顶出屏幕两边。按宽高比把相机往后拉，它才整个在画面里。
+   * 宽屏（aspect >= 1）完全不受影响。
+   */
+  _placeCamera() {
+    // 上限 1.6：按 1/aspect 全补的话手机上捏捏只占半个屏幕，太小。
+    // 1.6 下最宽的苹果片（半宽约 1.16）在 aspect 0.35 时仍然装得下
+    const pull = Math.min(Math.max(1, 1 / this.camera.aspect), 1.6)
+    this.camera.position.z = this.dist * pull
     this.camera.updateProjectionMatrix()
   }
 
@@ -146,9 +163,8 @@ export class Ball {
   }
 
   zoom(delta) {
-    const z = this.camera.position.z + delta
-    this.camera.position.z = Math.min(Math.max(z, 4), 22)
-    this.camera.updateProjectionMatrix()
+    this.dist = Math.min(Math.max(this.dist + delta, 4), 22)
+    this._placeCamera()
   }
 
   /** 整体不透明度：本体和壳一起改 */

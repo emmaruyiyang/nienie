@@ -28,8 +28,16 @@ export class HandTracker {
       minTrackingConfidence,
     })
 
+    // 竖屏（手机）就要一张竖向的画面。
+    // 不这么要的话拿到的是 1280×720 横向画面，铺到竖屏上左右要裁掉四分之三，
+    // 手得正对着镜头正中间那一条才进得了画面。
+    const portrait = innerHeight > innerWidth
     this.stream = await navigator.mediaDevices.getUserMedia({
-      video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 720 } },
+      video: {
+        facingMode: 'user',
+        width: { ideal: portrait ? 720 : 1280 },
+        height: { ideal: portrait ? 1280 : 720 },
+      },
       audio: false,
     })
     this.video.srcObject = this.stream

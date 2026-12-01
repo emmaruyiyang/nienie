@@ -2,6 +2,7 @@ import { CONFIG } from './config.js'
 import { HandTracker } from './hand/tracker.js'
 import { HandGrips, SqueezeDetector } from './hand/grip.js'
 import { ContactField } from './hand/contacts.js'
+import { syncVideoFit } from './hand/fit.js'
 import { PressureDemo } from './demo.js'
 import { HandPressures } from './hand/pressure.js'
 import { SqueezeMetrics } from './metrics.js'
@@ -19,6 +20,7 @@ const stage = document.getElementById('stage')
 const skeletonCanvas = document.getElementById('skeleton')
 const enterBtn = document.getElementById('enter')
 const picker = document.getElementById('picker')
+const hint = document.getElementById('hint')
 
 const tracker = new HandTracker(video)
 const grip = new HandGrips()
@@ -87,6 +89,8 @@ function frame(now) {
   grip.update(hands, now)
   squeeze.update(grip.grip, grip.gripSpeed, now)
 
+  // 画面比例变了（转屏、换摄像头）就让 <video> 的排版跟上
+  syncVideoFit(video)
   skeleton.draw(hands)
   pressure.update(hands, grip, dt)
   // 演示在跑的时候，手和鼠标都不算数
@@ -147,8 +151,15 @@ enterBtn.addEventListener('click', async () => {
   try {
     await tracker.start()
   } catch (err) {
-    // 没有摄像头（或没给权限）也照样进去：可以用鼠标当手指试手感和声音
+    // 没有摄像头（或没给权限）也照样进去：可以用鼠标当手指试手感和声音。
+    // 但得告诉人一声 —— 以前是悄悄咽掉，表现成「能打开但捏不动」，
+    // 在微信里打开的人根本不知道是浏览器的事
     console.warn('摄像头没开起来，用鼠标当手指：', err)
+    const inApp = /MicroMessenger|QQ\/|Weibo|DingTalk|Lark|Instagram|FBAN|FBAV/i.test(navigator.userAgent)
+    hint.textContent = inApp
+      ? '这个 App 的内置浏览器不给摄像头权限。点右上角「在浏览器中打开」再试。'
+      : '摄像头没打开——检查一下浏览器的摄像头权限。现在可以用鼠标拖着转、按住 Shift 拖来戳。'
+    hint.hidden = false
   }
   enterBtn.hidden = true
   picker.hidden = false

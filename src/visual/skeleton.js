@@ -1,4 +1,5 @@
 import { HandLandmarker } from '@mediapipe/tasks-vision'
+import { videoFit } from '../hand/fit.js'
 
 /**
  * 手部关键点与连线，白色，画在雾层之上。
@@ -26,15 +27,9 @@ export class Skeleton {
 
   /** 归一化坐标 → 屏幕坐标（cover 裁切 + 镜像） */
   _map(p) {
-    const vw = this.video.videoWidth || 1
-    const vh = this.video.videoHeight || 1
     const W = innerWidth
     const H = innerHeight
-    const scale = Math.max(W / vw, H / vh)
-    const dw = vw * scale
-    const dh = vh * scale
-    const ox = (W - dw) / 2
-    const oy = (H - dh) / 2
+    const { dw, dh, ox, oy } = videoFit(this.video, W, H)
     return [W - (ox + p.x * dw), oy + p.y * dh]  // 镜像：W - x
   }
 

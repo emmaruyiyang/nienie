@@ -1,4 +1,5 @@
 import { CONFIG } from '../config.js'
+import { videoFit } from '../hand/fit.js'
 
 // 手的轮廓：手掌那块多边形，加五根手指
 const PALM = [0, 1, 2, 5, 9, 13, 17]
@@ -43,14 +44,10 @@ export class Occluder {
 
   /** 和 skeleton / contacts 同一套 cover + 镜像映射 */
   _map(p) {
-    const vw = this.video.videoWidth || 1
-    const vh = this.video.videoHeight || 1
     const W = innerWidth
     const H = innerHeight
-    const scale = Math.max(W / vw, H / vh)
-    const dw = vw * scale
-    const dh = vh * scale
-    return [W - ((W - dw) / 2 + p.x * dw), (H - dh) / 2 + p.y * dh]
+    const { dw, dh, ox, oy } = videoFit(this.video, W, H)
+    return [W - (ox + p.x * dw), oy + p.y * dh]
   }
 
   /**
@@ -76,16 +73,12 @@ export class Occluder {
     for (const lm of list) this._silhouette(m, lm)
     m.filter = 'none'
 
-    // 2. 摄像头画面照 cover 铺满
-    const vw = this.video.videoWidth
-    const vh = this.video.videoHeight
-    const scale = Math.max(W / vw, H / vh)
-    const dw = vw * scale
-    const dh = vh * scale
+    // 2. 摄像头画面照和 #cam 一样的方式铺上去
+    const { dw, dh, ox, oy } = videoFit(this.video, W, H)
     c.save()
     c.translate(W, 0)
     c.scale(-1, 1)             // 和 #cam 一样镜像
-    c.drawImage(this.video, (W - dw) / 2, (H - dh) / 2, dw, dh)
+    c.drawImage(this.video, ox, oy, dw, dh)
     c.restore()
 
     // 3. 只留蒙版里的那块

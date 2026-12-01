@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { CONFIG } from '../config.js'
+import { videoFit } from './fit.js'
 
 // 取哪些关键点当接触点。
 // 只用 5 个指尖的话，手握成什么姿势都看不出来——
@@ -72,16 +73,12 @@ export class ContactField {
 
   /** 归一化手部坐标 → 球所在平面(z=0)上的世界坐标，和画面上的手影对齐 */
   _toWorld(p, out) {
-    const vw = this.video.videoWidth || 16
-    const vh = this.video.videoHeight || 9
     const W = innerWidth
     const H = innerHeight
-    const scale = Math.max(W / vw, H / vh)
-    const dw = vw * scale
-    const dh = vh * scale
-    // 和 skeleton.js 同一套 cover + 镜像映射
-    const px = W - ((W - dw) / 2 + p.x * dw)
-    const py = (H - dh) / 2 + p.y * dh
+    // 和 skeleton / occluder / #cam 同一套摆放（src/hand/fit.js）+ 镜像
+    const { dw, dh, ox, oy } = videoFit(this.video, W, H)
+    const px = W - (ox + p.x * dw)
+    const py = oy + p.y * dh
 
     const ndc = this._v.set((px / W) * 2 - 1, -(py / H) * 2 + 1, 0.5).unproject(this.camera)
     // 相机在 +z 看向原点：射线和 z=0 平面的交点
