@@ -63,6 +63,10 @@ export class Body {
       sheen: 0.4,
       sheenColor: new THREE.Color(0xffffff),
       sheenRoughness: 0.7,
+      // 双面：本体被捏破之后，从洞里看进去得看见它自己的内壁。
+      // 单面的话这层薄壳一打穿就等于没有里子，视线直接穿到对面的蛋壳上——
+      // 症状就是「一捏掉就看到后面碎的蛋壳」。壳那边本来就是双面的（shell.js）。
+      side: THREE.DoubleSide,
     })
     this.material.onBeforeCompile = (shader) => {
       Object.assign(shader.uniforms, this.uniforms)
