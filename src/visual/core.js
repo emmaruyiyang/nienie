@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { CONFIG } from '../config.js'
-import { COMMON_GLSL, DEFORM_GLSL } from './deform.js'
+import { COMMON_GLSL, DEFORM_GLSL, SURFACE_GLSL } from './deform.js'
 
 /**
  * 内核：装在本体里面的另一颗球，比如咸鸭蛋的蛋黄。
@@ -26,6 +26,8 @@ export class Core {
       // 展开进来的是同一个 {value} 对象，改了会连本体一起改
       uHoleAt: { value: def.holeAt ?? 0 },
       uInnerDark: { value: def.innerDark ?? CONFIG.ball.innerDark },
+      // 这一层沾不沾油。蛋白肉沾（油就是从它中间那个洞里出来的），蛋黄本身不沾
+      uWet: { value: def.wet ? 1 : 0 },
     }
 
     this.material = new THREE.MeshPhysicalMaterial({
@@ -54,21 +56,30 @@ export class Core {
 
       // 白环境光会把橙压成奶油色，和蛋黄那边一样处理：压掉高光
       shader.fragmentShader = (
-        `uniform float uEdgeAO;\nuniform float uSand;\n` +
-        `uniform float uHoleAt;\nuniform vec4 uHolePos;\nuniform float uInnerDark;\n` +
-        COMMON_GLSL +
-        `varying vec3 vSphere;\nvarying vec3 vBase;\nvarying float vPress;\n` +
+        // varying 由 SURFACE_GLSL 自己声明，这里再写一遍就是重复定义，
+        // 着色器会编译失败而且屏幕上只是「这一层不见了」，很难发现
+        `uniform float uSand;\nuniform float uWet;\n` +
+        COMMON_GLSL + SURFACE_GLSL +
         shader.fragmentShader
       ).replace(
         '#include <color_fragment>',
         `#include <color_fragment>
         // 这一层也会被捏穿（蛋白肉），再往里才是下一层
-        if (uHoleAt > 0.0 && uHolePos.w > 0.001 &&
-            uHolePos.w * smoothstep(uScarFalloff, 0.0, distance(vBase, uHolePos.xyz)) > uHoleAt) discard;
+        float dig_ = uHoleAt > 0.0 ? clamp(holeDamage(vBase) / uHoleAt, 0.0, 1.0) : 0.0;
+        if (dig_ >= 1.0) discard;
         // 咸蛋黄是沙的：两层细密噪声叠出颗粒感。
         // 少了这一下它就是一颗光滑的橙色球，怎么调色都不像蛋黄
         float sand_ = dnoise(vBase * 36.0) * 0.6 + dnoise(vBase * 95.0) * 0.4;
-        diffuseColor.rgb *= 1.0 + uSand * sand_;`
+        diffuseColor.rgb *= 1.0 + uSand * sand_;
+        // 坑壁越往里越暗：上面那层皮破了个洞，光是从洞口斜着进来的。
+        // 少了这一下，露出来的这一圈和周围一样亮，看着就是贴了个白圆环
+        diffuseColor.rgb *= 1.0 - 0.5 * dig_ * dig_;
+        // 油从中间那个洞里出来，所以贴着洞口这一圈才是最油的。
+        // 以前这层不沾油，结果蛋黄外面围着一圈干干净净的白 —— 正好反了
+        if (uWet > 0.5) {
+          float oil_ = oilAt(vBase);
+          diffuseColor.rgb = mix(diffuseColor.rgb, uOilColor, oil_ * 0.92);
+        }`
       ).replace(
         '#include <lights_fragment_end>',
         `#include <lights_fragment_end>

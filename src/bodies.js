@@ -55,6 +55,7 @@ export const BODIES = {
         roughness: 0.6,
         clearcoat: 0.08,
         sand: 0.05,        // 几乎不要颗粒：沙的是蛋黄，蛋白是细的
+        wet: true,         // 沾油：油是从它中间那个洞里出来的
       },
       {
         // 蛋黄
